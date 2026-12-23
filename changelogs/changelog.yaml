@@ -1195,3 +1195,19 @@ releases:
       - 693-facts.yml
       - 698-ansible-12.yml
     release_date: '2026-04-14'
+  0.79.0:
+    changes:
+      bugfixes:
+        - Declare support for Python 3.15 (https://github.com/ansible-community/antsibull-build/pull/714).
+        - Replace internal extras with PEP735 dependency groups. This has no effect
+          on users, unless you for some reason used one of these internal, undocumented
+          extras (https://github.com/ansible-community/antsibull-build/pull/721).
+      minor_changes:
+        - antsibull-build now requires pydantic 2.12+ (https://github.com/ansible-community/antsibull-build/pull/708).
+      release_summary: Feature and maintenance release.
+    fragments:
+      - 0.79.0.yml
+      - 708-pydantic.yml
+      - dep-groups.yml
+      - python315.yml
+    release_date: '2026-12-23'

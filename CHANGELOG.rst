@@ -4,6 +4,25 @@ antsibull -- Ansible Build Scripts Release Notes
 
 .. contents:: Topics
 
+v0.79.0
+=======
+
+Release Summary
+---------------
+
+Feature and maintenance release.
+
+Minor Changes
+-------------
+
+- antsibull-build now requires pydantic 2.12+ (https://github.com/ansible-community/antsibull-build/pull/708).
+
+Bugfixes
+--------
+
+- Declare support for Python 3.15 (https://github.com/ansible-community/antsibull-build/pull/714).
+- Replace internal extras with PEP735 dependency groups. This has no effect on users, unless you for some reason used one of these internal, undocumented extras (https://github.com/ansible-community/antsibull-build/pull/721).
+
 v0.78.0
 =======
 
