@@ -1,0 +1,2 @@
+minor_changes:
+  - Check for symlink loops in the package directory before building the source distribution (https://github.com/ansible-community/antsibull-build/issues/710).
