@@ -40,6 +40,7 @@ from .ansible_core_reqs import check_collection_ansible_core_requirements
 from .build_changelog import ReleaseNotes
 from .changelog import ChangelogData, get_changelog
 from .dep_closure import check_collection_dependencies
+from .symlink_checker import check_symlink_loops
 from .tagging import get_collections_tags
 from .utils.galaxy import create_galaxy_context
 from .utils.get_pkg_data import get_antsibull_data
@@ -596,6 +597,56 @@ def prepare_command() -> int:
     return 0
 
 
+def _report_validation_errors(title: str, errors: list[str], is_error: bool) -> bool:
+    if not errors:
+        return False
+    warning_error = "ERROR" if is_error else "WARNING"
+    print(f"{warning_error}: {title}", file=sys.stderr)
+    for error in errors:
+        print(f"{warning_error}: {error}", file=sys.stderr)
+    return is_error
+
+
+def _validate_package_dir(
+    package_dir: str,
+    ansible_version: PypiVer,
+    ansible_core_version: PypiVer,
+) -> bool:
+    # Check for symlink loops before dependency and requirement checks read collection files
+    symlink_errors = check_symlink_loops(package_dir)
+    if _report_validation_errors(
+        "found symlink loop errors!", symlink_errors, is_error=True
+    ):
+        return False
+
+    collections_dir = os.path.join(package_dir, "ansible_collections")
+
+    # Check dependencies
+    dep_errors = check_collection_dependencies(collections_dir)
+    if _report_validation_errors(
+        "found collection dependency errors!",
+        dep_errors,
+        is_error=ansible_version >= PypiVer("6.3.0"),
+    ):
+        return False
+
+    # Check ansible-core requirements
+    acr_errors = check_collection_ansible_core_requirements(
+        collections_dir, ansible_core_version
+    )
+    if _report_validation_errors(
+        "found collection ansible-core requirement errors!",
+        acr_errors,
+        is_error=(
+            ansible_version
+            >= MINIMUM_ANSIBLE_VERSIONS["CHECK_COLLECTION_ANSIBLE_CORE_REQUIREMENTS"]
+        ),
+    ):
+        return False
+
+    return True
+
+
 def rebuild_single_command() -> int:
     app_ctx = app_context.app_ctx.get()
     lib_ctx = app_context.lib_ctx.get()
@@ -706,44 +757,12 @@ def rebuild_single_command() -> int:
             release_notes=release_notes,
         )
 
-        # Check dependencies
-        dep_errors = check_collection_dependencies(
-            os.path.join(package_dir, "ansible_collections")
-        )
-
-        if dep_errors:
-            is_error = app_ctx.extra["ansible_version"] >= PypiVer("6.3.0")
-            warning_error = "ERROR" if is_error else "WARNING"
-            print(
-                f"{warning_error}: found collection dependency errors!", file=sys.stderr
-            )
-            for error in dep_errors:
-                print(f"{warning_error}: {error}", file=sys.stderr)
-            if is_error:
-                return 3
-
-        # Check ansible-core requirements
-        acr_errors = check_collection_ansible_core_requirements(
-            os.path.join(package_dir, "ansible_collections"),
+        if not _validate_package_dir(
+            package_dir,
+            app_ctx.extra["ansible_version"],
             ansible_core_version,
-        )
-
-        if acr_errors:
-            is_error = (
-                app_ctx.extra["ansible_version"]
-                >= MINIMUM_ANSIBLE_VERSIONS[
-                    "CHECK_COLLECTION_ANSIBLE_CORE_REQUIREMENTS"
-                ]
-            )
-            warning_error = "ERROR" if is_error else "WARNING"
-            print(
-                f"{warning_error}: found collection ansible-core requirement errors!",
-                file=sys.stderr,
-            )
-            for error in acr_errors:
-                print(f"{warning_error}: {error}", file=sys.stderr)
-            if is_error:
-                return 3
+        ):
+            return 3
 
         # Create source distribution
         make_dist_with_wheels(package_dir, app_ctx.extra["sdist_dir"])
